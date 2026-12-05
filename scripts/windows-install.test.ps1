@@ -1555,7 +1555,10 @@ public static class HcStandIn {
             param($FilePath, $ArgumentList, $WindowStyle, [switch]$PassThru, $ErrorAction)
             Assert ($FilePath -eq (Join-Path $ovisHome 'bin\ovis-server.exe') -and ($ArgumentList -join ' ') -eq 'plugin start') "Unexpected launcher command: $FilePath $ArgumentList"
             $calls.Add('start')
-            [pscustomobject]@{ Handle = 0; ExitCode = $codes.Dequeue() } |
+            # a negative code stands for a launch that fails, as Start-Process -ErrorAction Stop throws
+            $code = $codes.Dequeue()
+            if ($code -lt 0) { throw 'The launch failed' }
+            [pscustomobject]@{ Handle = 0; ExitCode = $code } |
                 Add-Member -MemberType ScriptMethod -Name WaitForExit -Value {} -PassThru |
                 Add-Member -MemberType ScriptMethod -Name Dispose -Value {} -PassThru
         }
@@ -1565,7 +1568,9 @@ public static class HcStandIn {
                 @{ Codes = @(1, 0); SignIn = $true; Calls = 'start,wait 10,start'; Exit = 0 },
                 @{ Codes = @(0); SignIn = $true; Calls = 'start'; Exit = 0 },
                 @{ Codes = @(1, 2, 3); SignIn = $true; Calls = 'start,wait 10,start,wait 20,start'; Exit = 3 },
-                @{ Codes = @(1); SignIn = $false; Calls = 'start'; Exit = 1 }
+                @{ Codes = @(1); SignIn = $false; Calls = 'start'; Exit = 1 },
+                @{ Codes = @(-1, 0); SignIn = $true; Calls = 'start,wait 10,start'; Exit = 0 },
+                @{ Codes = @(-1); SignIn = $false; Calls = 'start'; Exit = 1 }
             )) {
                 $calls = [Collections.Generic.List[string]]::new()
                 $codes = [Collections.Generic.Queue[int]]::new([int[]]$case.Codes)

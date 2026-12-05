@@ -1078,12 +1078,14 @@ if (-not (Test-Path -LiteralPath $exe)) { exit 0 }
 $delays = if ($AtSignIn) { 0, 10, 20 } else { 0 }
 foreach ($delay in $delays) {
     if ($delay) { Start-Sleep -Seconds $delay }
-    $child = Start-Process -FilePath $exe -ArgumentList 'plugin', 'start' -WindowStyle Hidden -PassThru -ErrorAction Stop
+    $code = 1
+    $child = $null
     try {
+        $child = Start-Process -FilePath $exe -ArgumentList 'plugin', 'start' -WindowStyle Hidden -PassThru -ErrorAction Stop
         $null = $child.Handle
         $child.WaitForExit()
         $code = $child.ExitCode
-    } finally { $child.Dispose() }
+    } catch {} finally { if ($child) { $child.Dispose() } }
     if ($code -eq 0) { exit 0 }
 }
 exit $code
